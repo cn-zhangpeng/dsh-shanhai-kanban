@@ -167,7 +167,26 @@ const connection = {
 
 const ctx = {
   get(key) {
-    return { webServer, sessionController, sessions, permissionPresets, workspaceRegistry, tools, connection }[key]
+    if (key === 'connection') {
+      // 模拟 Cordis 4 的约束：从没有注入 connection / connection.authentication
+      // 的插件上下文读取 connection 时，admit 内部访问 authentication 会抛错。
+      return {
+        admit() {
+          throw new Error('cannot get property "connection.authentication" without inject')
+        },
+      }
+    }
+    return { webServer, sessionController, sessions, permissionPresets, workspaceRegistry, tools }[key]
+  },
+  inject(deps, callback) {
+    if (!deps.includes('connection') || !deps.includes('connection.authentication')) {
+      throw new Error('看板鉴权子作用域应声明 connection 与 connection.authentication')
+    }
+    authScopes.push(deps)
+    const scopedCtx = Object.create(ctx)
+    scopedCtx.get = (key) => (key === 'connection' ? connection : ctx.get(key))
+    callback(scopedCtx)
+    return { dispose() {} }
   },
   on(event, handler) {
     const list = listeners.get(event) || []
@@ -187,7 +206,9 @@ const ctx = {
   },
 }
 
+const authScopes = []
 apply(ctx)
+assert.ok(authScopes.length > 0, '应创建声明 connection 与 connection.authentication 的鉴权子作用域')
 assert.ok(routes.has(STATE_PATH), '应注册状态接口')
 assert.ok(routes.has(ACTION_PATH), '应注册操作接口')
 

@@ -1185,9 +1185,23 @@ export function apply(ctx) {
 
   // 看板接口只对 owner 连接开放：浏览器请求必须带着当前进程签发、仍然有效的凭据。
   // 鉴权服务本身出错时一律拒绝（fail-closed），避免异常路径变成"谁都能改任务"。
+  // Cordis 会按读取服务的上下文解析 connection.admit 内部对
+  // connection.authentication 的访问；本插件自身的 inject 不含这两个服务，
+  // 直接 ctx.get('connection') 会让 DSH 0.3 抛
+  // "cannot get property connection.authentication without inject"。
+  // 因此在一个声明了这两个依赖的子作用域里读取 connection。
+  let authCtx
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['connection', 'connection.authentication'], (loginCtx) => {
+      authCtx = loginCtx
+      return () => {
+        if (authCtx === loginCtx) authCtx = undefined
+      }
+    })
+  }
   let authWarned = false
   function authorize(headers) {
-    const connection = ctx.get('connection')
+    const connection = (authCtx ?? ctx).get('connection')
     if (!connection || typeof connection.admit !== 'function') {
       if (!authWarned) {
         authWarned = true

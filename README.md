@@ -88,7 +88,7 @@ DeepSeek Harness 任务看板插件（山海紫穹系列）。
 
 | 依赖 | 范围 | 说明 |
 |---|---|---|
-| DSH | `>=0.2.0 <0.3.0`（`package.json` `engines.dsh`） | 验证基线：DSH 0.2.2-rc.5 |
+| DSH | `>=0.2.0 <0.4.0`（`package.json` `engines.dsh`） | 验证基线：DSH 0.2.2-rc.5、0.3.0-rc.2 |
 | Node.js | `>=24.9.0`（`package.json` `engines.node`） | 与 DSH 运行时要求一致 |
 | 第三方运行依赖 | 无 | 只用 DSH 注入的 `webServer` / `tools` / `sessions` / `sessionController` / `workspaceRegistry`，以及可选的 `permissionPresets` / `connection`（Host）与 `uiWorkspace`（Client，用于「进入会话」） |
 
@@ -118,7 +118,7 @@ dsh plugin --profile desktop add dsh-shanhai-kanban
 
 > 锁定版本安装（更安全，推荐生产环境）：
 > ```bash
-> dsh plugin --profile desktop add dsh-shanhai-kanban@0.2.0
+> dsh plugin --profile desktop add dsh-shanhai-kanban@0.2.1
 > ```
 
 如需从源码调试，按目录安装（profile 内以 `link:` 方式引用）：
