@@ -316,10 +316,15 @@ export function classifyTurnEnd(reason) {
   const kind = reason.kind
   if (kind === 'completed') return { action: 'completed' }
   if (kind === 'blocked') return { action: 'blocked' }
-  if (kind === 'error') return { action: 'error', failure: reason.failure || null }
+  if (kind === 'error') return { action: 'error', failure: reason.error || reason.failure || null }
   if (kind === 'max-tokens') return { action: 'interrupt', reason: '达到 token 上限' }
   if (kind === 'interrupted') return { action: 'interrupt', reason: '回合被中断' }
-  if (kind === 'aborted') return { action: 'abort', abortReason: reason.aborted && reason.aborted.reason }
+  if (kind === 'aborted') {
+    return {
+      action: 'abort',
+      abortReason: reason.reason !== undefined ? reason.reason : reason.aborted && reason.aborted.reason,
+    }
+  }
   if (kind === 'forked') return { action: 'ignore' }
   return { action: 'interrupt', reason: `未知结束原因：${String(kind)}` }
 }
@@ -506,6 +511,23 @@ export function apply(ctx) {
     return run
   }
 
+  /** 兼容新旧工作区结构：0.2 直接带 path，0.4 起路径在默认环境的资源里。 */
+  function workspacePathOf(registry, workspace) {
+    if (typeof workspace.path === 'string' && workspace.path) return workspace.path
+    if (typeof workspace.cwd === 'string' && workspace.cwd) return workspace.cwd
+    const environments = registry && registry.environments
+    const envId = workspace.defaultEnvironmentId
+    if (environments && envId !== undefined && envId !== null && typeof environments.mainDirectory === 'function') {
+      try {
+        const dir = environments.mainDirectory(envId)
+        return typeof dir === 'string' ? dir : ''
+      } catch {
+        return ''
+      }
+    }
+    return ''
+  }
+
   async function refreshWorkspaces() {
     const registry = ctx.get('workspaceRegistry')
     if (!registry) return
@@ -515,8 +537,8 @@ export function apply(ctx) {
       workspaceList = list
         .map((workspace) => ({
           id: String(workspace.id || workspace.workspaceId || ''),
-          title: String(workspace.title || workspace.path || workspace.id || ''),
-          path: String(workspace.path || workspace.cwd || ''),
+          title: String(workspace.title || workspacePathOf(registry, workspace) || workspace.id || ''),
+          path: String(workspacePathOf(registry, workspace)),
         }))
         .filter((workspace) => workspace.id)
     } catch (err) {
@@ -533,9 +555,10 @@ export function apply(ctx) {
       presetList = options
         .map((option) => {
           if (typeof option === 'string') return { name: option, title: option, description: '' }
+          const name = String(option.value || option.name || '')
           return {
-            name: String(option.name || ''),
-            title: String(option.title || option.label || option.name || ''),
+            name,
+            title: String(option.name || option.title || option.label || name),
             description: String(option.description || ''),
           }
         })
